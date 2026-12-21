@@ -8,14 +8,39 @@ export interface DiagnosticAnswers {
   freeText?: string;
 }
 
+export interface DiagnosticOpportunity {
+  title: string;
+  department: string;
+  description: string;
+  benefit: string;
+  difficulty: string;
+  priority: string;
+  risks: string;
+}
+
+export interface DiagnosticResult {
+  summary: string;
+  opportunities: DiagnosticOpportunity[];
+}
+
+export interface ActionPlanPhase {
+  title: string;
+  timeline: string;
+  actions: string[];
+}
+
+export interface DiagnosticActionPlan {
+  phases: ActionPlanPhase[];
+}
+
 export type DiagnosticStatus = 'pending' | 'generating' | 'completed' | 'failed';
 
 export interface DiagnosticRecord {
   id: string;
   answers: DiagnosticAnswers;
   status: DiagnosticStatus;
-  result: unknown | null;
-  action_plan: unknown | null;
+  result: DiagnosticResult | null;
+  action_plan: DiagnosticActionPlan | null;
   created_at: string;
   updated_at: string;
 }

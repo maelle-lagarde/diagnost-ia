@@ -8,7 +8,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 export const isPersistenceConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 // Identifiant unique conservé dans le navigateur
-function getOwnerToken(): string {
+export function getOwnerToken(): string {
   const storageKey = 'diagnost-ia-owner-token';
   let token = localStorage.getItem(storageKey);
 
@@ -85,4 +85,25 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export function isValidDiagnosticId(id: string): boolean {
   return UUID_RE.test(id);
+}
+
+export async function generateDiagnostic(diagnosticId: string): Promise<void> {
+  if (!supabase) {
+    throw new Error('La connexion à Supabase n’est pas configurée.');
+  }
+
+  const { data, error } = await supabase.functions.invoke('generate-diagnostic', {
+    body: {
+      diagnosticId,
+      ownerToken,
+    },
+  });
+
+  if (error) {
+    throw new Error(error.message || 'Impossible de contacter le service IA.');
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
 }

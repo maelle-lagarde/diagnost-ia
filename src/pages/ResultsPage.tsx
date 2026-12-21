@@ -1,7 +1,12 @@
 import { useState, useEffect } from 'react';
 import { LoaderCircle, Clock, BrainCircuit, ClipboardList, FileQuestion, ArrowRight } from 'lucide-react';
 import type { DiagnosticAnswers, Route } from '@/types';
-import { getDiagnostic, isPersistenceConfigured, isValidDiagnosticId } from '@/lib/supabase';
+import {
+  getDiagnostic,
+  generateDiagnostic,
+  isPersistenceConfigured,
+  isValidDiagnosticId,
+} from '@/lib/supabase';
 import { SECTORS, COMPANY_SIZES, GOALS, DIFFICULTIES, REPETITIVE_TASKS, DEPARTMENTS } from '@/data/quiz';
 import type { Option } from '@/data/quiz';
 
@@ -29,6 +34,8 @@ function isMultiKey(key: string): boolean {
 
 export default function ResultsPage({ diagnosticId, onNavigate }: ResultsPageProps) {
   const [answers, setAnswers] = useState<DiagnosticAnswers | null>(null);
+  const [record, setRecord] = useState<Awaited<ReturnType<typeof getDiagnostic>>>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -37,26 +44,82 @@ export default function ResultsPage({ diagnosticId, onNavigate }: ResultsPagePro
 
   useEffect(() => {
     let cancelled = false;
+
+    const delay = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
+
     async function load() {
       if (!canLoad) {
         setLoading(false);
         return;
       }
+
       try {
-        const record = await getDiagnostic(diagnosticId);
+        let current = await getDiagnostic(diagnosticId);
+
         if (cancelled) return;
-        if (record) {
-          setAnswers(record.answers);
-        } else {
+
+        if (!current) {
           setLoadError("Ce diagnostic n'existe pas ou n'est plus accessible.");
+          return;
         }
-      } catch {
-        if (!cancelled) setLoadError("Impossible de charger ce diagnostic pour le moment.");
+
+        setRecord(current);
+        setAnswers(current.answers);
+
+        // Lancer la génération uniquement si elle n'a pas encore commencé
+        if (current.status === 'pending') {
+          try {
+            await generateDiagnostic(diagnosticId);
+          } catch (error) {
+            if (!cancelled) {
+              setGenerationError(
+                error instanceof Error ? error.message : 'Erreur lors de la génération.'
+              );
+            }
+          }
+
+          current = await getDiagnostic(diagnosticId);
+
+          if (cancelled || !current) return;
+
+          setRecord(current);
+        }
+
+        // Si la génération était déjà en cours lors du chargement,
+        // attendre son résultat sans relancer un deuxième appel.
+        if (current.status === 'generating') {
+          for (let i = 0; i < 60; i++) {
+            await delay(2000);
+
+            if (cancelled) return;
+
+            const updated = await getDiagnostic(diagnosticId);
+
+            if (!updated) break;
+
+            current = updated;
+            setRecord(updated);
+
+            if (updated.status !== 'generating') break;
+          }
+        }
+
+        if (current.status === 'failed' && !cancelled) {
+          setGenerationError('La génération a échoué. Nous pourrons ajouter une fonction de nouvelle tentative.');
+        }
+      } catch (error) {
+        console.error(error);
+        if (!cancelled) {
+          setLoadError('Impossible de charger ce diagnostic pour le moment.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
+
     load();
+
     return () => {
       cancelled = true;
     };
@@ -87,19 +150,42 @@ export default function ResultsPage({ diagnosticId, onNavigate }: ResultsPagePro
               )}
             </span>
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-                <Clock className="h-3.5 w-3.5" />
-                Diagnostic en préparation
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                loading
+                  ? 'bg-amber-50 text-amber-800'
+                  : generationError || loadError
+                    ? 'bg-red-50 text-red-800'
+                    : 'bg-emerald-50 text-emerald-800'
+              }`}>
+                {loading ? (
+                  <Clock className="h-3.5 w-3.5" />
+                ) : generationError || loadError ? (
+                  <FileQuestion className="h-3.5 w-3.5" />
+                ) : (
+                  <BrainCircuit className="h-3.5 w-3.5" />
+                )}
+                {loading
+                  ? 'Analyse en cours'
+                  : generationError || loadError
+                    ? 'Analyse interrompue'
+                    : 'Diagnostic terminé'}
               </span>
-              <h1 className="mt-3 font-display text-2xl font-bold sm:text-3xl">Votre diagnostic IA</h1>
+
+              <h1 className="mt-3 font-display text-2xl font-bold sm:text-3xl">
+                Votre diagnostic IA
+              </h1>
+
               <p className="mt-2 text-sm leading-relaxed text-navy-500 sm:text-base">
-                Vos réponses ont bien été enregistrées. Le diagnostic sera généré par notre moteur d’analyse une fois
-                l’intelligence artificielle connectée à l’application. Cette page affichera alors automatiquement vos
-                cas d’usage personnalisés — aucun résultat n’est inventé en attendant.
+                {loading
+                  ? 'Vos réponses sont en cours d’analyse. Vos recommandations personnalisées seront bientôt disponibles.'
+                  : generationError || loadError
+                    ? 'Une erreur est survenue lors de l’analyse de vos réponses. Vous pouvez réessayer ultérieurement.'
+                    : 'Vos réponses ont été analysées. Découvrez les opportunités d’utilisation de l’intelligence artificielle identifiées pour votre entreprise.'}
               </p>
             </div>
           </div>
         </div>
+
 
         {/* Answers recap */}
         <section className="mt-8">
@@ -158,17 +244,100 @@ export default function ResultsPage({ diagnosticId, onNavigate }: ResultsPagePro
           )}
         </section>
 
-        {/* Placeholder du diagnostic IA */}
-        <section className="mt-8 rounded-2xl border-2 border-dashed border-navy-200 bg-white/60 p-8 text-center sm:p-10">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-plum-50">
-            <BrainCircuit className="h-6 w-6 text-plum-600" />
-          </span>
-          <h2 className="mt-4 font-display text-xl font-bold">Espace réservé au diagnostic généré par IA</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-navy-500">
-            Les cas d’usage identifiés, leur pertinence et leurs bénéfices s’afficheront ici dès que la connexion à
-            l’API d’intelligence artificielle sera activée.
-          </p>
-        </section>
+        {/* Diagnostic généré par IA */}
+        {loading && (
+          <section className="card mt-8 flex items-center gap-3 p-6">
+            <LoaderCircle className="h-5 w-5 animate-spin text-sky2-600" />
+            <p className="text-sm text-navy-600">
+              Votre diagnostic IA est en cours de génération…
+            </p>
+          </section>
+        )}
+
+        {!loading && generationError && (
+          <section className="card mt-8 border border-red-200 p-6">
+            <h2 className="font-display text-lg font-bold text-red-800">
+              La génération du diagnostic a échoué
+            </h2>
+            <p className="mt-2 text-sm text-red-700">{generationError}</p>
+          </section>
+        )}
+
+        {!loading && !generationError && record?.status === 'completed' && record.result && (
+          <section className="mt-8 space-y-6">
+            <div className="card p-6 sm:p-8">
+              <div className="flex items-center gap-2">
+                <BrainCircuit className="h-5 w-5 text-sky2-600" />
+                <h2 className="font-display text-xl font-bold">
+                  Votre analyse personnalisée
+                </h2>
+              </div>
+              <p className="mt-4 leading-relaxed text-navy-700">
+                {record.result.summary}
+              </p>
+            </div>
+
+            <div>
+              <h2 className="font-display text-xl font-bold">
+                Les opportunités identifiées
+              </h2>
+              <p className="mt-1 text-sm text-navy-500">
+                Voici les pistes d’utilisation de l’IA les plus pertinentes pour votre entreprise.
+              </p>
+
+              <div className="mt-4 space-y-4">
+                {record.result.opportunities.map((opportunity, index) => (
+                  <article key={index} className="card p-6 sm:p-8">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-sky2-700">
+                        {opportunity.department}
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        <span className="rounded-full bg-sky2-50 px-3 py-1 text-xs font-semibold text-sky2-700">
+                          Priorité : {opportunity.priority}
+                        </span>
+                        <span className="rounded-full bg-navy-50 px-3 py-1 text-xs font-medium text-navy-600">
+                          Difficulté : {opportunity.difficulty}
+                        </span>
+                      </div>
+                    </div>
+
+                    <h3 className="mt-3 font-display text-lg font-bold">
+                      {opportunity.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-navy-600">
+                      {opportunity.description}
+                    </p>
+
+                    <div className="mt-5 rounded-xl bg-emerald-50 p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+                        Bénéfice attendu
+                      </p>
+                      <p className="mt-1 text-sm text-emerald-900">
+                        {opportunity.benefit}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 border-t border-navy-100 pt-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">
+                        Points de vigilance
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-navy-600">
+                        {opportunity.risks}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {!loading && !generationError && record?.status !== 'completed' && (
+          <section className="card mt-8 p-6 text-sm text-navy-600">
+            Le diagnostic n'est pas encore disponible. Son statut actuel est : {record?.status ?? 'inconnu'}.
+          </section>
+        )}
 
         {/* CTA vers plan d'action */}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">

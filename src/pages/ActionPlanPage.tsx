@@ -8,7 +8,7 @@ import {
   ArrowLeft,
   Sparkles,
 } from 'lucide-react';
-import type { DiagnosticAnswers, Route } from '@/types';
+import type { DiagnosticAnswers, DiagnosticActionPlan, Route } from '@/types';
 import { getDiagnostic, isPersistenceConfigured, isValidDiagnosticId } from '@/lib/supabase';
 
 interface ActionPlanPageProps {
@@ -16,26 +16,9 @@ interface ActionPlanPageProps {
   onNavigate: (route: Route) => void;
 }
 
-const PREVIEW_PHASES = [
-  {
-    horizon: 'Aperçu — Phase 1',
-    title: 'Gains rapides (0 à 3 mois)',
-    text: 'Exemple d’aperçu : actions simples à fort impact immédiat, avec les outils déjà en place.',
-  },
-  {
-    horizon: 'Aperçu — Phase 2',
-    title: 'Structuration (3 à 6 mois)',
-    text: 'Exemple d’aperçu : mise en place d’un cas d’usage pilote, mesure des résultats, ajustements.',
-  },
-  {
-    horizon: 'Aperçu — Phase 3',
-    title: 'Déploiement (6 à 12 mois)',
-    text: 'Exemple d’aperçu : extension aux autres services, formation des équipes, industrialisation.',
-  },
-];
-
 export default function ActionPlanPage({ diagnosticId, onNavigate }: ActionPlanPageProps) {
   const [answers, setAnswers] = useState<DiagnosticAnswers | null>(null);
+  const [actionPlan, setActionPlan] = useState<DiagnosticActionPlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -54,6 +37,7 @@ export default function ActionPlanPage({ diagnosticId, onNavigate }: ActionPlanP
         if (cancelled) return;
         if (record) {
           setAnswers(record.answers);
+          setActionPlan(record.action_plan);
         } else {
           setLoadError("Ce diagnostic n'existe pas ou n'est plus accessible.");
         }
@@ -81,42 +65,68 @@ export default function ActionPlanPage({ diagnosticId, onNavigate }: ActionPlanP
         </button>
 
         <div className="card p-6 sm:p-10">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+            actionPlan
+              ? 'bg-emerald-50 text-emerald-800'
+              : 'bg-amber-50 text-amber-800'
+          }`}>
             <CalendarClock className="h-3.5 w-3.5" />
-            Plan d’action en préparation
+            {actionPlan ? 'Plan d’action généré' : 'Plan d’action indisponible'}
           </span>
           <h1 className="mt-3 font-display text-2xl font-bold sm:text-3xl">Votre plan d’action priorisé</h1>
           <p className="mt-2 text-sm leading-relaxed text-navy-500 sm:text-base">
-            Ce plan sera construit à partir de votre diagnostic : les actions seront classées par priorité, avec un
-            horizon de mise en œuvre et le service concerné. Il s’affichera automatiquement dès que le diagnostic IA
-            sera généré — aucune action fictive n’est présentée comme un résultat réel.
+            {actionPlan
+              ? 'Voici les étapes recommandées pour déployer progressivement les solutions d’intelligence artificielle dans votre entreprise.'
+              : 'Votre feuille de route apparaîtra ici dès que les données du plan d’action seront disponibles.'}
           </p>
         </div>
 
-        {/* Structure du futur plan */}
-        <section className="mt-8">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <ListChecks className="h-5 w-5 text-plum-600" />
-            Structure du plan que vous recevrez
-          </h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
-            {PREVIEW_PHASES.map((phase, i) => (
-              <div
-                key={phase.title}
-                className="relative rounded-2xl border-2 border-dashed border-navy-200 bg-white/60 p-6"
-              >
-                <span className="absolute -top-3 left-6 rounded-full bg-plum-600 px-3 py-0.5 text-xs font-semibold text-white">
-                  {phase.horizon}
-                </span>
-                <h3 className="mt-2 text-sm font-semibold text-navy-900">{phase.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-navy-500">{phase.text}</p>
-                {i < PREVIEW_PHASES.length - 1 && (
-                  <RouteIcon className="absolute -right-3 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-navy-300 md:block" />
-                )}
+        {/* Plan d'action généré par IA */}
+          {!loading && !loadError && actionPlan && (
+            <section className="mt-8">
+              <h2 className="flex items-center gap-2 font-display text-xl font-bold">
+                <ListChecks className="h-5 w-5 text-plum-600" />
+                Votre feuille de route
+              </h2>
+              <p className="mt-1 text-sm text-navy-500">
+                Les étapes recommandées pour intégrer progressivement l'IA dans votre entreprise.
+              </p>
+
+              <div className="mt-6 space-y-5">
+                {actionPlan.phases.map((phase, index) => (
+                  <article key={index} className="card p-6 sm:p-8">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-plum-600">
+                      <CalendarClock className="h-4 w-4" />
+                      {phase.timeline}
+                    </div>
+
+                    <h3 className="mt-3 font-display text-lg font-bold text-navy-900">
+                      {phase.title}
+                    </h3>
+
+                    <ul className="mt-4 space-y-3">
+                      {phase.actions.map((action, actionIndex) => (
+                        <li key={actionIndex} className="flex items-start gap-3 text-sm leading-relaxed text-navy-700">
+                          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-plum-500" />
+                          {action}
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
+          )}
+
+          {!loading && !loadError && !actionPlan && (
+            <section className="card mt-8 p-6">
+              <h2 className="font-display text-lg font-bold">Plan d'action indisponible</h2>
+              <p className="mt-2 text-sm text-navy-600">
+                Aucun plan d'action n'a été enregistré pour ce diagnostic.
+              </p>
+            </section>
+          )}
+
 
         {/* Ancrage au diagnostic */}
         {loading && (

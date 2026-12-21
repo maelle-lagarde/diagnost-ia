@@ -57,7 +57,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
         <div className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-medium text-sky2-200">
-              Diagnostic gratuit — moins de 3 minutes
+              Diagnostic gratuit - moins de 3 minutes
             </span>
             <h1 className="mt-6 font-display text-4xl font-extrabold text-white sm:text-5xl sm:leading-[1.15]">
               Découvrez ce que l’IA peut vraiment apporter à <span className="text-sky2-300">votre entreprise</span>

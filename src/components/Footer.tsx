@@ -39,7 +39,7 @@ export default function Footer({ onNavigate }: { onNavigate: (route: Route) => v
         </div>
       </div>
       <div className="border-t border-white/10 py-4 text-center text-xs text-navy-400">
-        © {new Date().getFullYear()} Diagnost'IA — Tous droits réservés
+        © {new Date().getFullYear()} Diagnost'IA - Tous droits réservés
       </div>
     </footer>
   );

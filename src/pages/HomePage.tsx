@@ -64,7 +64,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-navy-200">
               Diagnost'IA analyse votre activité, vos tâches chronophages et vos objectifs pour identifier les
-              opportunités d’intelligence artificielle les plus pertinentes — puis vous propose un plan d’action
+              opportunités d’intelligence artificielle les plus pertinentes - puis vous propose un plan d’action
               priorisé pour passer à l’acte.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">

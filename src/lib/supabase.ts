@@ -1,3 +1,4 @@
+
 import { createClient } from '@supabase/supabase-js';
 import type { DiagnosticAnswers, DiagnosticRecord } from '@/types';
 
@@ -6,7 +7,30 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 
 export const isPersistenceConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
-const supabase = isPersistenceConfigured ? createClient(supabaseUrl!, supabaseAnonKey!) : null;
+// Identifiant unique conservé dans le navigateur
+function getOwnerToken(): string {
+  const storageKey = 'diagnost-ia-owner-token';
+  let token = localStorage.getItem(storageKey);
+
+  if (!token) {
+    token = crypto.randomUUID();
+    localStorage.setItem(storageKey, token);
+  }
+
+  return token;
+}
+
+const ownerToken = getOwnerToken();
+
+const supabase = isPersistenceConfigured
+  ? createClient(supabaseUrl!, supabaseAnonKey!, {
+      global: {
+        headers: {
+          'x-owner-token': ownerToken,
+        },
+      },
+    })
+  : null;
 
 export interface SaveResult {
   id: string | null;
@@ -18,7 +42,11 @@ export async function saveDiagnostic(answers: DiagnosticAnswers): Promise<SaveRe
 
   const { data, error } = await supabase
     .from('diagnostics')
-    .insert({ answers, status: 'pending' })
+    .insert({
+      answers,
+      status: 'pending',
+      owner_token: ownerToken,
+    })
     .select('id')
     .single();
 
@@ -39,7 +67,22 @@ export async function getDiagnostic(id: string): Promise<DiagnosticRecord | null
   return (data as DiagnosticRecord) ?? null;
 }
 
+export async function getLatestDiagnostic(): Promise<DiagnosticRecord | null> {
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from('diagnostics')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  return (data as DiagnosticRecord) ?? null;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function isValidDiagnosticId(id: string): boolean {
   return UUID_RE.test(id);
 }

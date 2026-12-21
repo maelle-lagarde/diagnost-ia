@@ -5,9 +5,10 @@ import type { Route } from '@/types';
 interface HeaderProps {
   route: Route;
   onNavigate: (route: Route) => void;
+  onOpenDiagnostic: () => void;
 }
 
-export default function Header({ route, onNavigate }: HeaderProps) {
+export default function Header({ route, onNavigate, onOpenDiagnostic }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navItems: { label: string; route: Route; active: boolean }[] = [
@@ -22,6 +23,11 @@ export default function Header({ route, onNavigate }: HeaderProps) {
   const go = (r: Route) => {
     setMenuOpen(false);
     onNavigate(r);
+  };
+
+  const openMyDiagnostic = () => {
+    setMenuOpen(false);
+    onOpenDiagnostic();
   };
 
   return (
@@ -44,7 +50,7 @@ export default function Header({ route, onNavigate }: HeaderProps) {
           {navItems.map((item) => (
             <button
               key={item.label}
-              onClick={() => go(item.route)}
+              onClick={() => (item.label === 'Mon diagnostic' ? openMyDiagnostic() : go(item.route))}
               className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
                 item.active ? 'bg-navy-50 text-navy-900' : 'text-navy-500 hover:bg-navy-50 hover:text-navy-800'
               }`}
@@ -72,7 +78,7 @@ export default function Header({ route, onNavigate }: HeaderProps) {
           {navItems.map((item) => (
             <button
               key={item.label}
-              onClick={() => go(item.route)}
+              onClick={() => (item.label === 'Mon diagnostic' ? openMyDiagnostic() : go(item.route))}
               className={`block w-full rounded-lg px-4 py-3 text-left text-sm font-medium ${
                 item.active ? 'bg-navy-50 text-navy-900' : 'text-navy-600'
               }`}

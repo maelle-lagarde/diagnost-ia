@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getLatestDiagnostic } from '@/lib/supabase';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import HomePage from '@/pages/HomePage';
@@ -41,6 +42,21 @@ function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  const openMyDiagnostic = async () => {
+    try {
+      const record = await getLatestDiagnostic();
+
+      if (record) {
+        navigate({ name: 'results', diagnosticId: record.id });
+      } else {
+        navigate({ name: 'quiz' });
+      }
+    } catch (error) {
+      console.error('Erreur lors du chargement du diagnostic :', error);
+      window.alert('Impossible de retrouver votre diagnostic. Veuillez réessayer.');
+    }
+  };
+
   const navigate = (next: Route) => {
     window.location.hash = routeToHash(next);
     setRoute(next);
@@ -49,7 +65,11 @@ function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header route={route} onNavigate={navigate} />
+      <Header
+        route={route}
+        onNavigate={navigate}
+        onOpenDiagnostic={openMyDiagnostic}
+      />
       <main className="flex-1">
         {route.name === 'home' && <HomePage onNavigate={navigate} />}
         {route.name === 'quiz' && <QuizPage onNavigate={navigate} />}

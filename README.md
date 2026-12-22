@@ -2,6 +2,8 @@
 
 **Application de diagnostic et d'accompagnement à l'intégration de l'intelligence artificielle en entreprise.**
 
+![Capture d'écran de Diagnost'IA](public/img/screen-app.png)
+
 Diagnost'IA est une application web permettant aux entreprises d'identifier des opportunités d'utilisation de l'intelligence artificielle adaptées à leur activité, leur organisation et leurs besoins.
 
 À partir d'un questionnaire, l'application génère automatiquement un diagnostic personnalisé ainsi qu'une feuille de route proposant des pistes d'amélioration et des actions concrètes pour intégrer progressivement l'IA dans les processus de l'entreprise.
